@@ -1,4 +1,4 @@
-import { semester, revisionDate } from "./term.mjs";
+import { semester } from "./term.mjs";
 
 async function ask(ai, instructions, input) {
   const result = await ai.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
@@ -22,8 +22,7 @@ export async function review(ai, file, blob, valid) {
   if (!text) return { reason: "empty" };
 
   const term = semester(text);
-  const revisedAt = revisionDate(text);
-  if (!term && !revisedAt) return { reason: "undated" };
+  if (!term) return { reason: "missing-semester" };
   const header = text.slice(0, 1800);
   const identity = header.split(/prerequisites|co-requisites|required books/i)[0];
   const codes = [...identity.matchAll(/\b([A-Z]{2,6})[.\s–-]*(\d{2,4}[A-Z]?)\b/g)]
@@ -46,7 +45,7 @@ export async function review(ai, file, blob, valid) {
   const record = {
     title, credits: credits ?? null, description: description || "", topics: topics || [],
     summary: summary || description, assessments: assessments || "",
-    revision: term?.label || new Date(revisedAt).toISOString().slice(0, 10), revisedAt,
+    revision: term.label,
     driveId: file.id, checksum: file.md5Checksum
   };
   if (!valid(record)) return { reason: "invalid-fields" };

@@ -1,5 +1,5 @@
 import { PDF, DOCX, extension } from "./formats.mjs";
-import { newer } from "./term.mjs";
+import { newer, semester } from "./term.mjs";
 import { review } from "./review.mjs";
 
 const filesUrl = "https://www.googleapis.com/drive/v3/files";
@@ -94,7 +94,7 @@ export async function processFile(env, id, publish, valid) {
   const { course, record } = result;
   const current = await currentCourse(env.DB, course);
   if (current?.driveId === id && current.checksum === file.md5Checksum) return;
-  if (current && (!newer(record, current) || current.checksum === record.checksum)) return;
+  if (!newer(record, current) || current?.checksum === record.checksum) return;
   if (inReview) {
     const latest = await fileMetadata(token, id);
     if (latest.trashed || !latest.parents?.includes(env.REVIEW_FOLDER) || latest.md5Checksum !== file.md5Checksum) return;
@@ -130,7 +130,7 @@ export async function reconcile(env, publish) {
   const removed = [];
   for (const row of catalog.results) {
     const record = JSON.parse(row.summary);
-    if (active.get(record.driveId) === record.checksum) {
+    if (semester(record.revision) && active.get(record.driveId) === record.checksum) {
       published.add(record.driveId);
       courses.add(row.id);
     } else if (record.checksum) {

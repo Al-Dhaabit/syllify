@@ -16,7 +16,7 @@ Enable the Google Drive API and authorize an OAuth client for the account that o
 
 ## Review and indexing
 
-The website uploads up to two PDF or DOCX files at a time, each up to 10 MiB, directly to Review with temporary names. The Worker queues each Drive file ID for immediate review by one consumer. Every five minutes the Worker checks both folders for missed uploads and changes. Workers AI extracts course details and summarizes relevant academic material. The Worker uses the teaching semester and then the last revision date to choose the newest syllabus. Ties keep the current record.
+The website uploads up to two PDF or DOCX files at a time, each up to 10 MiB, directly to Review with temporary names. The Worker queues each Drive file ID for immediate review by one consumer. Every five minutes the Worker checks both folders for missed uploads and changes. Workers AI extracts course details and summarizes relevant academic material. The Worker uses only the teaching semester to choose the newest syllabus. Ties keep the current record. Files without a teaching semester remain in Review.
 
 The Worker renames accepted files to Course Code - Course Name with the original extension, moves them to Approved and checks folder membership and checksum before publishing. Rejections stay private in Review. D1 caches decisions by file and checksum. Transient failures retry through the queue. Students open the original approved file in Drive. Removing a PDF from Approved removes its indexed record.
 
