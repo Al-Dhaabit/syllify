@@ -12,7 +12,7 @@ function Summary({ course }) {
 
   return <>
     <h2>{course.id} · {course.title}</h2>
-    <p>{course.credits} credits · {course.revision}</p>
+    <p>{course.credits != null && course.credits + " credits · "}{course.revision}</p>
     {data && <a className="full-syllabus" target="_blank" rel="noopener noreferrer"
       href={"https://drive.google.com/file/d/" + data.driveId + "/view"}>
       Read Full Syllabus ↗
@@ -79,7 +79,7 @@ export default function Library({ close }) {
       {matches.slice(0, limit).map(item =>
         <button className="syllabus-result" key={item.id} onClick={() => select(item.id)}>
           <strong>{item.id} · {item.title}</strong>
-          <span>{item.credits} credits · {item.revision}</span>
+          <span>{item.credits != null && item.credits + " credits · "}{item.revision}</span>
         </button>
       )}
       {matches.length > limit && <button onClick={() => setLimit(limit + 30)}>Show more</button>}

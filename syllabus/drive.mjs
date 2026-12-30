@@ -1,7 +1,9 @@
+import { PDF, DOCX, extension } from "./formats.mjs";
+import { newer } from "./term.mjs";
 import { review } from "./review.mjs";
 
 const filesUrl = "https://www.googleapis.com/drive/v3/files";
-const fields = "id,name,createdTime,md5Checksum";
+const fields = "id,name,createdTime,md5Checksum,mimeType";
 
 export async function driveToken(env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REFRESH_TOKEN) {
@@ -28,13 +30,13 @@ async function drive(token, url, options = {}) {
   return response;
 }
 
-export async function uploadPdf(token, folder, file) {
+export async function uploadDocument(token, folder, file) {
   const boundary = crypto.randomUUID();
-  const metadata = { name: crypto.randomUUID() + ".pdf", parents: [folder], mimeType: "application/pdf" };
+  const metadata = { name: crypto.randomUUID() + "." + extension(file.type), parents: [folder], mimeType: file.type };
   const body = new Blob([
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
     JSON.stringify(metadata),
-    `\r\n--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`,
+    `\r\n--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`,
     file, `\r\n--${boundary}--\r\n`
   ]);
   const response = await drive(token, "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
@@ -48,7 +50,7 @@ async function listFiles(token, folder) {
   let pageToken;
   do {
     const params = new URLSearchParams({
-      q: `'${folder}' in parents and trashed = false and mimeType = 'application/pdf'`,
+      q: `'${folder}' in parents and trashed = false and (mimeType = '${PDF}' or mimeType = '${DOCX}')`,
       fields: `nextPageToken,incompleteSearch,files(${fields})`,
       pageSize: "100"
     });
@@ -76,7 +78,7 @@ async function decision(env, token, file, valid) {
     .bind(file.id, file.md5Checksum).all();
   if (results.length) return JSON.parse(results[0].record);
   const response = await drive(token, filesUrl + "/" + file.id + "?alt=media");
-  const result = await review(env.AI, file, await response.blob(), course => currentCourse(env.DB, course), valid);
+  const result = await review(env.AI, file, await response.blob(), valid);
   await env.DB.prepare("INSERT OR REPLACE INTO reviews(file_id,checksum,record) VALUES (?,?,?)")
     .bind(file.id, file.md5Checksum, JSON.stringify(result)).all();
   return result;
@@ -92,7 +94,7 @@ export async function processFile(env, id, publish, valid) {
   const { course, record } = result;
   const current = await currentCourse(env.DB, course);
   if (current?.driveId === id && current.checksum === file.md5Checksum) return;
-  if (current && (!inReview || current.revision === record.revision || current.checksum === record.checksum)) return;
+  if (current && (!newer(record, current) || current.checksum === record.checksum)) return;
   if (inReview) {
     const latest = await fileMetadata(token, id);
     if (latest.trashed || !latest.parents?.includes(env.REVIEW_FOLDER) || latest.md5Checksum !== file.md5Checksum) return;
@@ -100,7 +102,7 @@ export async function processFile(env, id, publish, valid) {
     const title = record.title.trim().replace(/\s+/g, " ").replace(/[\\/]/g, "-");
     await drive(token, filesUrl + "/" + id + "?" + params, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: course + " - " + title + ".pdf" })
+      body: JSON.stringify({ name: course + " - " + title + "." + extension(file.mimeType) })
     });
   }
   const approved = await fileMetadata(token, id);

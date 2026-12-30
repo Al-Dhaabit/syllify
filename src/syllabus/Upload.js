@@ -9,7 +9,9 @@ async function upload(file) {
   try {
     const response = await fetch(uploadUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/pdf" },
+      headers: { "Content-Type": /\.docx$/i.test(file.name)
+        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : "application/pdf" },
       body: file
     });
     if (response.status === 429) return { limited: true, error: "Wait one minute, then retry." };
@@ -54,12 +56,12 @@ export default function Upload() {
   const sent = items.filter(item => item.receipt).length;
   return <form className="syllabus-upload" onSubmit={submit}>
     <h2>Upload syllabi</h2>
-    <p>Select one or more PDFs, up to 10 MB each. Syllify reads the course code and name from each syllabus and renames approved files automatically.</p>
-    <label>Syllabus PDFs
-      <input name="pdf" type="file" multiple accept=".pdf,application/pdf" required disabled={pending} onChange={choose} />
+    <p>Select one or more PDF or DOCX files, up to 10 MB each. Syllify reads the course code and name from each syllabus and renames approved files automatically.</p>
+    <label>Syllabus files
+      <input name="pdf" type="file" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required disabled={pending} onChange={choose} />
     </label>
     <button className="full-syllabus" disabled={pending || sent === items.length}>
-      {pending ? "Uploading…" : items.some(item => item.error) ? "Retry failed uploads" : "Submit PDFs"}
+      {pending ? "Uploading…" : items.some(item => item.error) ? "Retry failed uploads" : "Submit files"}
     </button>
     <p role="status">{items.length > 0 && sent + " of " + items.length + " submitted for review"}</p>
     <ul>

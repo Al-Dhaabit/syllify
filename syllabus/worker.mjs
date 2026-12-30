@@ -8,13 +8,13 @@ async function compress(data) {
   return new Response(stream).arrayBuffer();
 }
 
-function valid({ title, credits, description, topics, revision, summary, driveId }) {
+function valid({ title, credits, description, topics, revision, summary, assessments, driveId }) {
   const short = value => typeof value === "string" && value.trim() && value.length <= 200;
-  return short(title) && Number.isFinite(credits) && credits >= 0 &&
+  return short(title) && (credits === null || (Number.isFinite(credits) && credits >= 0)) &&
     typeof description === "string" && description.length <= 500 &&
     Array.isArray(topics) && topics.length <= 30 && topics.every(short) &&
     short(revision) && typeof summary === "string" && summary.trim() &&
-    summary.length <= 100000 && /^[\w-]{10,200}$/.test(driveId);
+    typeof assessments === "string" && assessments.length <= 20000 && summary.length <= 100000 && /^[\w-]{10,200}$/.test(driveId);
 }
 
 async function publish(db, id, data) {
@@ -54,7 +54,7 @@ export default {
     }
   },
   async scheduled(event, env) {
-    await reconcile(env, publish, valid);
+    await reconcile(env, publish);
   },
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -83,7 +83,7 @@ export default {
       if (!env.PUBLISH_TOKEN || request.headers.get("Authorization") !== "Bearer " + env.PUBLISH_TOKEN) {
         return json({}, 401);
       }
-      return json(await reconcile(env, publish, valid));
+      return json(await reconcile(env, publish));
     }
     const course = pathname.match(/^\/api\/syllabi\/courses\/([\w.-]{1,64})$/);
     const db = env.DB;
