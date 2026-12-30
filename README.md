@@ -11,7 +11,7 @@ This repository is shared for technical review by Mr. Khalil and the IT team bef
 - Course codes can be entered together, such as `CSEC472 CSEC380 ENGL212 MATH241 NSSA370`.
 - A specific section can be requested with a suffix, such as `CSEC472.601`.
 - Schedule preferences, history, favorites, comparison, image export, and Google Calendar export are available.
-- The separate course/topic search interface is temporarily disabled. Its implementation and static data remain in the repository.
+- The syllabus library loads on demand and searches approved records locally. See the [library setup](syllabus/README.md).
 
 Always verify the result against SIS, the university's published schedule, and academic advising before registration.
 
@@ -69,9 +69,9 @@ Other external requests include Google Fonts, Google Calendar/Identity scripts, 
 
 Schedule generation runs in the browser. This repository does not implement a user account system or an application backend for storing student schedules.
 
-- `localStorage` stores selected courses, semester, preferences, generated results, history, favorites, and acknowledgement/reminder flags. Legacy search storage also remains in the code.
+- `localStorage` stores selected courses, semester, preferences, generated results, history, favorites, and acknowledgement/reminder flags. IndexedDB stores the syllabus index and opened summaries.
 - An unload handler attempts to clear active planning/results state. History, favorites, and other persistent flags remain until removed by the app or browser. Unload handling is not guaranteed by browsers.
-- A service worker caches matching JavaScript, CSS, fonts, and legacy course-search data when requested. It no longer prefetches the disabled search data. Cached assets can affect which version is displayed during review; clear site data/service workers if necessary.
+- A service worker caches matching JavaScript, CSS, fonts, and the app shell for offline access. Cached assets can affect which version is displayed during review; clear site data/service workers if necessary.
 - PNG export is generated in the browser.
 - Google API and Identity scripts load when a schedule view mounts. Calendar export requests Google authorization and sends event details to the user's primary Google Calendar. Its requested scope is `https://www.googleapis.com/auth/calendar.events`.
 
@@ -91,7 +91,7 @@ Review should include multi-component courses, split meeting rows sharing a Clas
 
 | File | Purpose |
 | --- | --- |
-| `src/App.js` | App shell, sheet loading/parsing, consent notice, and disabled search interface |
+| `src/App.js` | App shell, sheet loading/parsing, consent notice, and library entry point |
 | `src/components/ScheduleInterface.js` | Course selection, semester controls, preferences, history, and favorites |
 | `src/utils/scheduler.js` | Section grouping, course bundles, conflicts, schedule generation, and ranking |
 | `src/components/ScheduleView.js` | Timetable display, image export, and Calendar export flow |

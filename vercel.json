@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/syllabi/:path*",
+      "destination": "https://syllify-library.parts-trial.workers.dev/api/syllabi/:path*"
+    }
+  ]
+}

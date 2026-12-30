@@ -1,0 +1,22 @@
+name = "syllify-library"
+main = "worker.mjs"
+compatibility_date = "2025-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "syllify-library"
+database_id = "7ba2f41e-2cad-4150-a2c5-dd74b0389736"
+
+[assets]
+directory = "../build"
+run_worker_first = ["/api/syllabi/*"]
+
+[vars]
+REVIEW_FOLDER = "1Iqyne_Hk3piZhmS1Jvaok82V_hMrfwuE"
+APPROVED_FOLDER = "1VNQJfF4anF6unvqNHmXVfwWsVTCvxzfE"
+
+[ai]
+binding = "AI"
+
+[triggers]
+crons = ["*/5 * * * *"]
