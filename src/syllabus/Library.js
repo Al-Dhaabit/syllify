@@ -68,7 +68,7 @@ export default function Library({ close }) {
     <header>
       {uploading ? <button onClick={() => setUploading(false)}>← Library</button> :
         course ? <button onClick={() => select(null)}>← Results</button> : <h2>Syllabus library</h2>}
-      {!uploading && !course && <button onClick={() => setUploading(true)}>Upload syllabus</button>}
+      {!uploading && !course && <button onClick={() => setUploading(true)}>Upload syllabi</button>}
       <button onClick={close}>Close</button>
     </header>
     {offline && <p role="status">{entries ? "Showing saved catalog" : "Connect to download the catalog."}</p>}

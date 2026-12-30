@@ -1,5 +1,5 @@
 import { upload } from "./submissions.mjs";
-import { reconcile } from "./drive.mjs";
+import { reconcile, processFile } from "./drive.mjs";
 
 const json = (data, status = 200) => Response.json(data, { status });
 
@@ -48,14 +48,36 @@ async function publish(db, id, data) {
 }
 
 export default {
+  async queue(batch, env) {
+    for (const message of batch.messages) {
+      await processFile(env, message.body.id, publish, valid);
+    }
+  },
   async scheduled(event, env) {
     await reconcile(env, publish, valid);
   },
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname, searchParams } = url;
-    if (pathname === "/api/syllabi/submissions" && request.method === "POST") {
-      return upload(request, env, (searchParams.get("course") || "").trim().toUpperCase());
+    if (pathname === "/api/syllabi/submissions") {
+      const origin = request.headers.get("Origin");
+      const headers = {
+        "Access-Control-Allow-Origin": "https://syllify.vercel.app",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Vary": "Origin"
+      };
+      if (origin && origin !== headers["Access-Control-Allow-Origin"] && origin !== url.origin) {
+        return json({}, 403);
+      }
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+      if (request.method !== "POST") return json({}, 405);
+      const key = request.headers.get("CF-Connecting-IP") || "local";
+      const { success } = await env.UPLOAD_LIMIT.limit({ key });
+      const response = success ? await upload(request, env) :
+        json({ error: "Upload limit reached. Wait one minute, then retry." }, 429);
+      for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+      return response;
     }
     if (pathname === "/api/syllabi/sync" && request.method === "POST") {
       if (!env.PUBLISH_TOKEN || request.headers.get("Authorization") !== "Bearer " + env.PUBLISH_TOKEN) {

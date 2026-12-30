@@ -5,15 +5,9 @@ const reply = (body, status = 200) => Response.json(body, {
   status, headers: { "Cache-Control": "no-store" }
 });
 
-export async function upload(request, env, course) {
+export async function upload(request, env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.GOOGLE_REFRESH_TOKEN) {
     return reply({ error: "The site owner needs to connect Google Drive before uploads can start." }, 503);
-  }
-  if (!/^[A-Za-z0-9_-]+$/.test(env.REVIEW_FOLDER || "") || env.REVIEW_FOLDER === env.APPROVED_FOLDER) {
-    return reply({ error: "Drive review folder unavailable." }, 503);
-  }
-  if (!/^[A-Z0-9][A-Z0-9_-]{0,63}$/.test(course)) {
-    return reply({ error: "Enter a course code such as ENGL211." }, 400);
   }
   if (request.headers.get("Content-Type") !== "application/pdf" || !request.body) {
     return reply({ error: "Choose a PDF file." }, 415);
@@ -39,8 +33,10 @@ export async function upload(request, env, course) {
   }
   try {
     const token = await driveToken(env);
-    const id = await uploadPdf(token, env.REVIEW_FOLDER, course, file);
-    return reply({ id, course }, 201);
+    const id = await uploadPdf(token, env.REVIEW_FOLDER, file);
+    // The periodic Drive scan recovers uploads if queue delivery fails.
+    await env.REVIEWS.send({ id }).catch(() => console.error("Review queue unavailable"));
+    return reply({ id }, 201);
   } catch {
     return reply({ error: "Google Drive could not confirm the upload. Try again later." }, 503);
   }

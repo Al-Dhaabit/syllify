@@ -47,3 +47,6 @@
 .syllabus-upload input { margin-top: .4rem; }
 .syllabus-upload [role="status"] { overflow-wrap: anywhere; }
 .syllabus-upload button:disabled { opacity: .6; }
+.syllabus-upload ul { padding: 0; list-style: none; overflow-wrap: anywhere; }
+.syllabus-upload li { padding: .6rem 0; border-top: 1px solid #45496b; }
+.syllabus-upload li span { display: block; font-size: .9rem; color: #b7bcf0; }

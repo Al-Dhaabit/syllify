@@ -1,50 +1,74 @@
 import React, { useState } from "react";
 
+const uploadUrl = window.location.hostname === "syllify.vercel.app"
+  ? "https://syllify-library.parts-trial.workers.dev/api/syllabi/submissions"
+  : "/api/syllabi/submissions";
+
+async function upload(file) {
+  if (file.size > 10 * 1024 * 1024) return { error: "Over 10 MB" };
+  try {
+    const response = await fetch(uploadUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/pdf" },
+      body: file
+    });
+    if (response.status === 429) return { limited: true, error: "Wait one minute, then retry." };
+    const result = await response.json();
+    if (response.status === 201 && result.id) return { receipt: result.id };
+    return { error: result.error || "Upload failed" };
+  } catch {
+    return { error: "Upload unconfirmed" };
+  }
+}
+
 export default function Upload() {
+  const [items, setItems] = useState([]);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+
+  function choose(event) {
+    setItems(Array.from(event.target.files, file => ({ file })));
+  }
 
   async function submit(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const course = form.elements.course.value.trim().toUpperCase();
-    const file = form.elements.pdf.files[0];
-    if (file.size > 10 * 1024 * 1024) {
-      setMessage("Choose a PDF up to 10 MB.");
-      return;
-    }
+    const queue = items.filter(item => !item.receipt);
     setPending(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/syllabi/submissions?course=" + encodeURIComponent(course), {
-        method: "POST",
-        headers: { "Content-Type": "application/pdf" },
-        body: file
-      });
-      const result = await response.json();
-      if (response.status === 201 && result.id) {
-        form.reset();
-        setMessage("Uploaded to Google Drive for review · " + result.course + " · Receipt " + result.id);
-      } else {
-        setMessage(result.error || "Upload failed. Try again.");
-      }
-    } catch {
-      setMessage("Could not confirm the upload. Check your connection.");
-    } finally {
-      setPending(false);
+    function update(file, state) {
+      setItems(previous => previous.map(item => item.file === file ? { file, ...state } : item));
     }
+    async function transfer() {
+      while (queue.length) {
+        const { file } = queue.shift();
+        update(file, { uploading: true });
+        const result = await upload(file);
+        update(file, result);
+        if (result.limited) {
+          for (const waiting of queue.splice(0)) update(waiting.file, { error: "Waiting for retry" });
+        }
+      }
+    }
+    await Promise.all([transfer(), transfer()]);
+    setPending(false);
   }
 
+  const sent = items.filter(item => item.receipt).length;
   return <form className="syllabus-upload" onSubmit={submit}>
-    <h2>Upload syllabus</h2>
-    <p>Two agents check your PDF in Google Drive. Approved syllabi appear in search automatically.</p>
-    <label>Course code
-      <input name="course" required maxLength={64} placeholder="ENGL211" autoCapitalize="characters" />
+    <h2>Upload syllabi</h2>
+    <p>Select one or more PDFs, up to 10 MB each. Syllify reads the course code and name from each syllabus and renames approved files automatically.</p>
+    <label>Syllabus PDFs
+      <input name="pdf" type="file" multiple accept=".pdf,application/pdf" required disabled={pending} onChange={choose} />
     </label>
-    <label>Syllabus PDF (up to 10 MB)
-      <input name="pdf" type="file" accept=".pdf,application/pdf" required />
-    </label>
-    <button className="full-syllabus" disabled={pending}>{pending ? "Uploading…" : "Submit PDF"}</button>
-    <p role="status">{message}</p>
+    <button className="full-syllabus" disabled={pending || sent === items.length}>
+      {pending ? "Uploading…" : items.some(item => item.error) ? "Retry failed uploads" : "Submit PDFs"}
+    </button>
+    <p role="status">{items.length > 0 && sent + " of " + items.length + " submitted for review"}</p>
+    <ul>
+      {items.map(({ file, uploading, receipt, error }, index) =>
+        <li key={index}>
+          <strong>{file.name}</strong>
+          <span>{receipt ? "Submitted · Receipt " + receipt : error || (uploading ? "Uploading…" : "Waiting")}</span>
+        </li>
+      )}
+    </ul>
   </form>;
 }
